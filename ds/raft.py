@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Small dependency-free Raft implementation for the local CS249 cluster."""
-import json, random, threading, time, urllib.request
+import json, os, random, threading, time, urllib.request
 
 class RaftNode:
     def __init__(self, node_id, peers, db, apply_command):
@@ -28,7 +28,9 @@ class RaftNode:
         row = self.db.execute("SELECT idx,term FROM raft_log ORDER BY idx DESC LIMIT 1").fetchone(); return (int(row["idx"]), int(row["term"])) if row else (0, 0)
     def _rpc(self, peer, path, body):
         try:
-            req = urllib.request.Request(self.peers[peer] + path, data=json.dumps(body).encode(), headers={"Content-Type":"application/json"}); return json.load(urllib.request.urlopen(req, timeout=.8))
+            headers = {"Content-Type": "application/json"}
+            if os.environ.get("HOUSING_API_KEY"): headers["X-API-Key"] = os.environ["HOUSING_API_KEY"]
+            req = urllib.request.Request(self.peers[peer] + path, data=json.dumps(body).encode(), headers=headers); return json.load(urllib.request.urlopen(req, timeout=.8))
         except Exception: return None
     def start(self): threading.Thread(target=self._loop, daemon=True).start()
     def stop(self): self.stopped = True

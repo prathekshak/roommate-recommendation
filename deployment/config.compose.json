@@ -1,4 +1,5 @@
 {
+  "auth": {"enabled": true, "api_key": "cs249-demo-key-change-me"},
   "nodes": {
     "A": {"host": "0.0.0.0", "advertise_host": "node-a", "port": 8201, "priority": 1, "peers": ["B", "C"]},
     "B": {"host": "0.0.0.0", "advertise_host": "node-b", "port": 8202, "priority": 2, "peers": ["A", "C"]},

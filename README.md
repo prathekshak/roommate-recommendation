@@ -87,6 +87,8 @@ ds/raft.py               Dependency-free Raft implementation
 ds/evaluate.py           End-to-end core evaluation
 ds/process_fault_test.py Real multi-process leader-failure test
 ds/metrics.py            Latency, scalability, and recovery graphs
+ds/concurrent_benchmark.py Concurrent-client benchmark
+ds/failure_scenarios.py Three process-level failure scenarios
 ds/tests/                Distributed, Raft, and data-pipeline tests
 ui/                     Browser console
 deployment/              Docker Compose deployment
@@ -158,6 +160,8 @@ Write endpoints:
 - POST /scoring-config: update scoring weights with expected_version.
 
 Internal /internal/ endpoints support Raft RPCs and event exchange.
+When authentication is enabled, internal replication requests also require
+`X-API-Key`.
 
 ## Reproducible evaluation
 
@@ -193,6 +197,18 @@ python3 ds/process_fault_test.py
 It starts three real API processes, commits a listing, stops the elected
 leader, waits for a replacement, and checks that the committed listing survives.
 
+Run all three process-level failure scenarios:
+
+~~~bash
+python3 ds/failure_scenarios.py
+~~~
+
+Run the concurrent-client benchmark:
+
+~~~bash
+python3 ds/concurrent_benchmark.py
+~~~
+
 Generate latency, scalability, and recovery graphs:
 
 ~~~bash
@@ -201,6 +217,7 @@ python3 ds/metrics.py
 
 Generated artifacts include results/evaluation_summary.json,
 results/evaluation_metrics.json, results/process_fault_results.json,
+results/failure_scenarios.json, results/concurrent_metrics.json,
 results/latency-scalability.svg, and results/raft-recovery.svg.
 
 ## Docker deployment
@@ -237,7 +254,8 @@ CHANGELOG.md.
 
 - The demo dataset is synthetic when the original CSV is not supplied.
 - Compatibility scores are heuristics, not validated roommate outcomes.
-- The UI is a teaching console, not an authentication-enabled marketplace.
+- The UI uses a demo API key for the teaching console; replace it with
+  `HOUSING_API_KEY` for deployment and place HTTPS in front of the service.
 - SQLite and local HTTP are demonstration choices, not production-scale storage.
 - Authentication, payment processing, lease verification, privacy controls, and
   production database operations are outside this prototype's scope.

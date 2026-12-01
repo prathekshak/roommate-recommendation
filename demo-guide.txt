@@ -3,6 +3,9 @@ CS249 PROJECT DEMO GUIDE
 Requirements: Python 3.9 or newer. No pip install is required for the local
 Python run. Docker is only needed for the container deployment.
 
+The deployed API uses the demo key `cs249-demo-key-change-me`. For a real
+deployment, replace `auth.api_key` in `config.compose.json` before building.
+
 1. Open Terminal 1 and enter the project
 
     cd roommate-recommendation
@@ -47,7 +50,7 @@ The response includes compatibility scores, reasons, and shared interests.
 
 6. Demonstrate listing creation, search, and replication
 
-    curl -X POST http://127.0.0.1:8201/listings \
+    curl -X POST http://127.0.0.1:8201/listings -H 'X-API-Key: cs249-demo-key-change-me' \
       -H 'Content-Type: application/json' \
       -d '{"title":"Sunny room near campus","location":"Kathmandu","monthly_rent":12000,"amenities":["wifi","laundry"]}'
 
@@ -59,11 +62,11 @@ The listing is committed through Raft and appears on the surviving replicas.
 
 7. Demonstrate subscriptions and notifications
 
-    curl -X POST http://127.0.0.1:8201/subscriptions \
+    curl -X POST http://127.0.0.1:8201/subscriptions -H 'X-API-Key: cs249-demo-key-change-me' \
       -H 'Content-Type: application/json' \
       -d '{"user_id":"100000","event_kind":"recommendation.generated"}'
 
-    curl -X POST http://127.0.0.1:8201/recommendations \
+    curl -X POST http://127.0.0.1:8201/recommendations -H 'X-API-Key: cs249-demo-key-change-me' \
       -H 'Content-Type: application/json' \
       -d '{"user_id":"100000","limit":3}'
 
@@ -76,11 +79,11 @@ matches the subscription.
 
 Use a listing_id returned by step 6:
 
-    curl -X POST http://127.0.0.1:8201/reservations \
+    curl -X POST http://127.0.0.1:8201/reservations -H 'X-API-Key: cs249-demo-key-change-me' \
       -H 'Content-Type: application/json' \
       -d '{"listing_id":"LISTING_ID","user_id":"100000"}'
 
-    curl -X POST http://127.0.0.1:8202/reservations \
+    curl -X POST http://127.0.0.1:8202/reservations -H 'X-API-Key: cs249-demo-key-change-me' \
       -H 'Content-Type: application/json' \
       -d '{"listing_id":"LISTING_ID","user_id":"100001"}'
 
@@ -110,13 +113,16 @@ committed state.
     python3 ds/fault_test.py
     python3 ds/evaluate.py
     python3 ds/process_fault_test.py
+    python3 ds/failure_scenarios.py
     python3 ds/metrics.py
+    python3 ds/concurrent_benchmark.py
 
 The evaluation scripts report scoring latency, throughput, micro-batching,
 event replication, consistency, leader recovery time, and generate:
 
     results/evaluation_metrics.json
     results/process_fault_results.json
+    results/failure_scenarios.json
     results/latency-scalability.svg
     results/raft-recovery.svg
 

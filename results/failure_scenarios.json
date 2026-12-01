@@ -1,0 +1,23 @@
+{
+  "scenarios": {
+    "leader_crash": {
+      "initial_leader": "B",
+      "replacement_leader": "A",
+      "recovered_seconds": 2.289,
+      "passed": true
+    },
+    "follower_recovery": {
+      "restarted_node": "B",
+      "committed_state_restored": true,
+      "passed": true
+    },
+    "majority_loss": {
+      "surviving_node": "B",
+      "role": "candidate",
+      "writes_should_stop": true,
+      "no_leader_without_quorum": true,
+      "passed": true
+    }
+  },
+  "passed": true
+}

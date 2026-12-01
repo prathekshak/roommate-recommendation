@@ -14,6 +14,11 @@ there because the Compose build context is the project root.
     docker compose -f deployment/compose.yaml up -d
     docker compose -f deployment/compose.yaml ps
 
+For a non-demo deployment, set a strong API key before starting the stack:
+
+    export HOUSING_API_KEY='replace-with-a-long-random-secret'
+    docker compose -f deployment/compose.yaml up -d
+
 Open `http://127.0.0.1:8080` and check the API with:
 
     curl http://127.0.0.1:8201/health

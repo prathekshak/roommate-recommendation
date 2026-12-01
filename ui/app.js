@@ -2,7 +2,8 @@ const $ = id => document.getElementById(id);
 const browserHost = location.hostname || '127.0.0.1';
 document.querySelectorAll('#base option').forEach(option => option.value = `${location.protocol}//${browserHost}:${option.dataset.port}`);
 const api = () => $('base').value;
-async function request(path, options={}) { const r = await fetch(api()+path, {headers:{'Content-Type':'application/json'}, ...options}); const data = await r.json(); if(!r.ok) throw new Error(data.error || `HTTP ${r.status}`); return data; }
+const API_KEY = localStorage.getItem('housing_api_key') || 'cs249-demo-key-change-me';
+async function request(path, options={}) { const r = await fetch(api()+path, {headers:{'Content-Type':'application/json','X-API-Key':API_KEY}, ...options}); const data = await r.json(); if(!r.ok) throw new Error(data.error || `HTTP ${r.status}`); return data; }
 function payload(ids) { return Object.fromEntries(ids.map(id => [id.replaceAll('-','_'), $(id).value])); }
 async function refresh(){ try { const h=await request('/health'); const raft=await request('/raft/status'); $('health').textContent=h.status+' / '+h.node; $('leader').textContent=(raft.leader||h.leader||'-')+' · T'+(raft.term||0); $('raft-state').textContent=raft.role||'-'; $('events').textContent=h.events; $('event-log').textContent=JSON.stringify(await request('/events'),null,2); $('listings').innerHTML=(await request('/listings')).slice(-6).reverse().map(x=>`<div class="result"><strong>${x.title||'Listing'}</strong><small>${x.location||''} · ${x.monthly_rent||''} · ID: ${x.listing_id}</small></div>`).join('')||'<p>No listings yet.</p>'; } catch(e){ $('health').textContent='Offline'; $('raft-state').textContent='Unavailable'; $('message').textContent=e.message; } }
 $('refresh').onclick=refresh; $('base').onchange=refresh;
