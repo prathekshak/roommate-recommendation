@@ -29,3 +29,24 @@ def recommend(profile, candidates, limit=10, config=None):
         if pref != "any" and candidate.get("gender") != pref: continue
         results.append({"user_id": candidate["user_id"], "location": candidate.get("location"), **score(profile, candidate, config)})
     return sorted(results, key=lambda x: (-x["score"], x["user_id"]))[:limit]
+
+def rank_listings(profile, listings, limit=10):
+    """Rank available housing listings against a student's preferences."""
+    results = []
+    amin, amax = float(profile.get("budget_min", 0)), float(profile.get("budget_max", 0))
+    preferred = set(profile.get("amenities", [])) if isinstance(profile.get("amenities"), list) else _set(profile.get("amenities"))
+    for listing in listings:
+        if listing.get("status", "available") != "available": continue
+        rent = float(listing.get("monthly_rent", 0) or 0)
+        budget_fit = 1.0 if amin <= rent <= amax else max(0.0, 1.0 - min(abs(rent - amax), abs(rent - amin)) / max(1.0, amax - amin, amax))
+        location_fit = 1.0 if listing.get("location") == profile.get("location") else 0.0
+        amenities = set(listing.get("amenities", [])) if isinstance(listing.get("amenities"), list) else _set(listing.get("amenities"))
+        amenity_fit = len(preferred & amenities) / max(1, len(preferred)) if preferred else 0.0
+        score_value = 55 * budget_fit + 30 * location_fit + 15 * amenity_fit
+        reasons = []
+        if budget_fit == 1.0: reasons.append("within budget")
+        elif budget_fit >= .5: reasons.append("near budget")
+        if location_fit: reasons.append("same location")
+        if preferred & amenities: reasons.append("matching amenities")
+        results.append({"listing_id": listing.get("listing_id"), "title": listing.get("title"), "location": listing.get("location"), "monthly_rent": rent, "score": round(score_value, 2), "reasons": reasons})
+    return sorted(results, key=lambda x: (-x["score"], str(x["listing_id"])))[:limit]

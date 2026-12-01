@@ -8,7 +8,7 @@ deployment, replace `auth.api_key` in `config.compose.json` before building.
 
 1. Open Terminal 1 and enter the project
 
-    cd roommate-recommendation
+    cd /Users/pratheksha/SJSU/CS/DS-CS249/housing_platform
     python3 ml/preprocess.py
 
 Expected result: ml/data/processed/roommate_clean.csv,
@@ -45,6 +45,7 @@ failure alerts.
 
     curl 'http://127.0.0.1:8201/profiles'
     curl 'http://127.0.0.1:8201/recommendations/100000?limit=5'
+    curl 'http://127.0.0.1:8201/listing-recommendations/100000?limit=5'
 
 The response includes compatibility scores, reasons, and shared interests.
 
@@ -116,6 +117,7 @@ committed state.
     python3 ds/failure_scenarios.py
     python3 ds/metrics.py
     python3 ds/concurrent_benchmark.py
+    python3 ds/baseline_benchmark.py
 
 The evaluation scripts report scoring latency, throughput, micro-batching,
 event replication, consistency, leader recovery time, and generate:
@@ -123,6 +125,7 @@ event replication, consistency, leader recovery time, and generate:
     results/evaluation_metrics.json
     results/process_fault_results.json
     results/failure_scenarios.json
+    results/baseline_metrics.json
     results/latency-scalability.svg
     results/raft-recovery.svg
 

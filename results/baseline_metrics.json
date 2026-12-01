@@ -1,0 +1,14 @@
+{
+  "single_node": {
+    "requests": 10,
+    "p50_ms": 2.131,
+    "p95_ms": 2.985,
+    "throughput_per_second": 420.5
+  },
+  "three_node_raft": {
+    "requests": 10,
+    "p50_ms": 5.668,
+    "p95_ms": 7.535,
+    "throughput_per_second": 169.65
+  }
+}

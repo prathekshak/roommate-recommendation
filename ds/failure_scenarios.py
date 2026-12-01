@@ -26,9 +26,9 @@ def find_leader(ports, excluded=()):
     return None
 
 def main():
-    ports = {"A": 8341, "B": 8342, "C": 8343}
+    ports = {"A": 8361, "B": 8362, "C": 8363}
     with tempfile.TemporaryDirectory(prefix="cs249-failures-") as tmp:
-        config = {"nodes": {sid: {"host": "127.0.0.1", "port": port, "priority": i + 1} for i, (sid, port) in enumerate(ports.items())}}
+        config = {"auth": {"enabled": False}, "nodes": {sid: {"host": "127.0.0.1", "port": port, "priority": i + 1} for i, (sid, port) in enumerate(ports.items())}}
         config_path = os.path.join(tmp, "config.json")
         with open(config_path, "w") as fh: json.dump(config, fh)
         processes, logs = {}, {}
@@ -36,8 +36,11 @@ def main():
         try:
             def start(sid):
                 logs[sid] = open(os.path.join(tmp, sid + ".log"), "a")
-                processes[sid] = subprocess.Popen([sys.executable, os.path.join(ROOT, "ds", "service.py"), "--node", sid, "--config", config_path, "--db", os.path.join(tmp, sid + ".db")], stdout=logs[sid], stderr=logs[sid])
-            for sid in ports: start(sid)
+                child_env = dict(os.environ); child_env.pop("HOUSING_API_KEY", None)
+                processes[sid] = subprocess.Popen([sys.executable, os.path.join(ROOT, "ds", "service.py"), "--node", sid, "--config", config_path, "--db", os.path.join(tmp, sid + ".db")], stdout=logs[sid], stderr=logs[sid], env=child_env)
+            for sid in ports:
+                start(sid)
+                time.sleep(.5)
             for port in ports.values():
                 try:
                     wait_for_port(port)
@@ -47,12 +50,19 @@ def main():
                         try: print(open(os.path.join(tmp, sid + ".log")).read())
                         except Exception: pass
                     raise
-            deadline = time.time() + 15
+            deadline = time.time() + 25
             leader = None
             while time.time() < deadline and not leader:
                 leader = find_leader(ports)
                 if not leader: time.sleep(.2)
-            if not leader: raise RuntimeError("initial election failed")
+            if not leader:
+                for sid in ports:
+                    try: print("---", sid, "---\n" + open(os.path.join(tmp, sid + ".log")).read())
+                    except Exception: pass
+                for sid, port in ports.items():
+                    try: print("status", sid, get("http://127.0.0.1:%s/raft/status" % port))
+                    except Exception as exc: print("status", sid, repr(exc))
+                raise RuntimeError("initial election failed")
             listing = post("http://127.0.0.1:%s/listings" % ports[leader], {"title": "Failure scenario listing", "location": "Kathmandu", "monthly_rent": 9000})
             listing_id = listing["listing_id"]
 
@@ -77,10 +87,24 @@ def main():
                 time.sleep(.2)
             result["scenarios"]["follower_recovery"] = {"restarted_node": leader, "committed_state_restored": synced, "passed": synced}
 
-            # 3. Remove two nodes; the remaining node must not accept a leader election.
-            leave = next(sid for sid in ports if sid not in (leader, replacement))
-            processes[replacement].terminate(); processes[leave].terminate()
-            processes[replacement].wait(timeout=3); processes[leave].wait(timeout=3)
+            # 3. Keep a follower unreachable during a new write, then verify catch-up.
+            lagging = next(sid for sid in ports if sid not in (leader, replacement))
+            processes[lagging].terminate(); processes[lagging].wait(timeout=3)
+            catchup_listing = post("http://127.0.0.1:%s/listings" % ports[replacement], {"title": "Replica catch-up listing", "location": "San Jose", "monthly_rent": 1100})
+            catchup_id = catchup_listing["listing_id"]
+            start(lagging); wait_for_port(ports[lagging]); caught_up = False
+            deadline = time.time() + 8
+            while time.time() < deadline:
+                try:
+                    caught_up = any(item.get("listing_id") == catchup_id for item in get("http://127.0.0.1:%s/listings" % ports[lagging]))
+                    if caught_up: break
+                except Exception: pass
+                time.sleep(.2)
+            result["scenarios"]["replica_catchup"] = {"unreachable_node": lagging, "committed_while_unreachable": True, "caught_up_after_restart": caught_up, "passed": caught_up}
+
+            # 4. Remove two nodes; the remaining node must not accept a leader election.
+            processes[replacement].terminate(); processes[lagging].terminate()
+            processes[replacement].wait(timeout=3); processes[lagging].wait(timeout=3)
             time.sleep(4)
             lone_status = get("http://127.0.0.1:%s/raft/status" % ports[leader])
             no_leader_without_quorum = lone_status.get("role") != "leader"

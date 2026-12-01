@@ -15,6 +15,8 @@ single machine.
    uses location, budget overlap, sleep schedule, study habit, food, smoking,
    drinking, pets, cleanliness, noise, and shared interests. Each result
    includes reasons rather than an opaque prediction.
+   It also ranks available housing listings using budget, location, amenities,
+   and availability.
 3. `ds/service.py` exposes profile, listing, recommendation, health, and event
    endpoints. Events are persisted in SQLite and applied idempotently.
 4. `ds/service.py` also gossips new events to the other configured nodes and
@@ -77,7 +79,7 @@ and preference fields.
 
 ## How to reproduce results
 
-    cd roommate-recommendation
+    cd /Users/pratheksha/SJSU/CS/DS-CS249/housing_platform
     python3 ml/preprocess.py
     python3 demo.py
 
@@ -95,6 +97,9 @@ Run `python3 ds/evaluate.py` for the combined evaluation report. It also
 checks event de-duplication, notification delivery, reservation conflict
 resolution, replication, and micro-batching, then writes
 `results/evaluation_summary.json`.
+
+Run `python3 ds/baseline_benchmark.py` to compare real single-node and
+three-node Raft write latency and throughput.
 
 ## Limitations and next steps
 

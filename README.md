@@ -89,6 +89,7 @@ ds/process_fault_test.py Real multi-process leader-failure test
 ds/metrics.py            Latency, scalability, and recovery graphs
 ds/concurrent_benchmark.py Concurrent-client benchmark
 ds/failure_scenarios.py Three process-level failure scenarios
+ds/baseline_benchmark.py Single-node versus three-node benchmark
 ds/tests/                Distributed, Raft, and data-pipeline tests
 ui/                     Browser console
 deployment/              Docker Compose deployment
@@ -144,6 +145,8 @@ Read endpoints:
 - GET /profiles: profile count and a profile preview.
 - GET /listings: listings, with optional location, status, and max_rent filters.
 - GET /recommendations/{user_id}: ranked matches with an optional limit.
+- GET /listing-recommendations/{user_id}: listings ranked by budget, location,
+  amenities, and availability.
 - GET /notifications/{user_id}: notification records for a user.
 - GET /reservations: current reservation winners.
 - GET /scoring-config: active scoring weights and version.
@@ -209,6 +212,12 @@ Run the concurrent-client benchmark:
 python3 ds/concurrent_benchmark.py
 ~~~
 
+Compare a real single-node process with the three-node Raft deployment:
+
+~~~bash
+python3 ds/baseline_benchmark.py
+~~~
+
 Generate latency, scalability, and recovery graphs:
 
 ~~~bash
@@ -217,7 +226,8 @@ python3 ds/metrics.py
 
 Generated artifacts include results/evaluation_summary.json,
 results/evaluation_metrics.json, results/process_fault_results.json,
-results/failure_scenarios.json, results/concurrent_metrics.json,
+results/failure_scenarios.json, results/baseline_metrics.json,
+results/concurrent_metrics.json,
 results/latency-scalability.svg, and results/raft-recovery.svg.
 
 ## Docker deployment
