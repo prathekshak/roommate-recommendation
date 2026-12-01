@@ -1,18 +1,24 @@
 {
   "scenarios": {
     "leader_crash": {
-      "initial_leader": "B",
-      "replacement_leader": "A",
-      "recovered_seconds": 2.289,
+      "initial_leader": "A",
+      "replacement_leader": "B",
+      "recovered_seconds": 1.867,
       "passed": true
     },
     "follower_recovery": {
-      "restarted_node": "B",
+      "restarted_node": "A",
       "committed_state_restored": true,
       "passed": true
     },
+    "replica_catchup": {
+      "unreachable_node": "C",
+      "committed_while_unreachable": true,
+      "caught_up_after_restart": true,
+      "passed": true
+    },
     "majority_loss": {
-      "surviving_node": "B",
+      "surviving_node": "A",
       "role": "candidate",
       "writes_should_stop": true,
       "no_leader_without_quorum": true,

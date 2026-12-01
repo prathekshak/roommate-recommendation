@@ -1,7 +1,9 @@
 import os, sys, tempfile, unittest
+from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "ml"))
 from service import Node
+from recommender import rank_listings
 
 CONFIG = {"nodes": {"A": {"priority": 1}, "B": {"priority": 2}}}
 
@@ -33,8 +35,21 @@ class DistributedStructuresTest(unittest.TestCase):
         self.node._event("notification.sent", {"user_id": "u", "event_kind": "other.event"}, propagate=False)
         self.node._event("notification.sent", {"user_id": "u", "event_kind": "recommendation.generated"}, propagate=False)
         self.assertEqual([x["delivery_status"] for x in self.node.notifications], ["queued", "delivered"])
+    def test_duplicate_recommendation_event_is_ignored(self):
+        self.node._event("subscription.created", {"user_id": "u", "event_kind": "recommendation.generated"}, propagate=False)
+        event = self.node._event("notification.sent", {"user_id": "u", "event_kind": "recommendation.generated"}, propagate=False)
+        self.assertFalse(self.node.receive(event)); self.assertEqual(len(self.node.notifications), 1)
+    def test_concurrent_reservations_have_one_deterministic_winner(self):
+        self.node._event("listing.created", {"listing_id": "L-concurrent", "monthly_rent": 1000}, propagate=False)
+        def request(i):
+            return self.node._event("reservation.requested", {"reservation_id": "r%s" % i, "listing_id": "L-concurrent", "user_id": "u%s" % i}, version=i, origin="N%s" % i, propagate=False)
+        with ThreadPoolExecutor(max_workers=8) as pool: list(pool.map(request, range(8, 0, -1)))
+        self.assertEqual(self.node.reservations["L-concurrent"]["user_id"], "u1")
     def test_versioned_scoring_config(self):
         self.node._event("scoring.config.updated", {"weights": {"location": .5}}, version=2, propagate=False)
         self.assertEqual(self.node.scoring_config["version"], 2); self.assertEqual(self.node.scoring_config["weights"]["location"], .5)
+    def test_listing_ranking_uses_budget_location_and_amenities(self):
+        ranked = rank_listings({"user_id": "u", "location": "Kathmandu", "budget_min": 9000, "budget_max": 12000, "amenities": ["wifi"]}, [{"listing_id": "best", "location": "Kathmandu", "monthly_rent": 10000, "amenities": ["wifi"], "status": "available"}, {"listing_id": "bad", "location": "Palo Alto", "monthly_rent": 30000, "amenities": [], "status": "available"}], 2)
+        self.assertEqual(ranked[0]["listing_id"], "best")
 
 if __name__ == "__main__": unittest.main(verbosity=2)

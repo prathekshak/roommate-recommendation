@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ml"))
-from recommender import recommend
+from recommender import rank_listings, recommend
 from raft import RaftNode
 
 HEARTBEAT_SECONDS = 2.0
@@ -214,10 +214,16 @@ class Handler(BaseHTTPRequestHandler):
             uid = path.rsplit("/", 1)[-1]; profile = n.profiles.get(uid)
             if not profile: return self._json(404, {"error": "unknown profile"})
             return self._json(200, {"user_id": uid, "matches": n.batcher.submit(profile, list(n.profiles.values()), int(parse_qs(p.query).get("limit", [10])[0]))})
+        if path.startswith("/listing-recommendations/"):
+            uid = path.rsplit("/", 1)[-1]; profile = n.profiles.get(uid)
+            if not profile: return self._json(404, {"error": "unknown profile"})
+            limit = max(1, min(50, int(parse_qs(p.query).get("limit", [10])[0])))
+            return self._json(200, {"user_id": uid, "matches": rank_listings(profile, list(n.listings.values()), limit)})
         if path == "/internal/events":
             rows = n.db.execute("SELECT id,kind,payload,origin,lamport,version,ts FROM events")
             return self._json(200, [{**dict(row), "payload": json.loads(row["payload"])} for row in rows])
         return self._json(404, {"error": "not found"})
+
     def do_POST(self):
         p = urlparse(self.path); n = self.server.node
         if not self._authorized(p.path): return
@@ -300,9 +306,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"listing_id": lid, "cancelled": True})
         return self._json(404, {"error": "not found"})
 
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--node", required=True); ap.add_argument("--config", default="config.json"); ap.add_argument("--db", default=None); args = ap.parse_args()
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); config_path = args.config if os.path.isabs(args.config) else os.path.join(root, args.config); config = json.load(open(config_path)); spec = config["nodes"][args.node]
     node = Node(args.node, config, args.db or os.path.join(root, "ml", "data", args.node + ".db"), os.path.join(root, "ml", "data", "processed", "roommate_clean.csv")); os.environ.setdefault("HOUSING_API_KEY", node.api_key); node.peers = {k: "http://%s:%s" % (v.get("advertise_host", v["host"]), v["port"]) for k, v in config["nodes"].items() if k != args.node}; node.attach_raft(); threading.Thread(target=node.heartbeat_loop, daemon=True).start()
-    server = ThreadingHTTPServer((spec["host"], spec["port"]), Handler); server.node = node; print(json.dumps({"node": args.node, "port": spec["port"], "leader": node.leader()}), flush=True); server.serve_forever()
+    server = ReusableThreadingHTTPServer((spec["host"], spec["port"]), Handler); server.node = node; print(json.dumps({"node": args.node, "port": spec["port"], "leader": node.leader()}), flush=True); server.serve_forever()
 if __name__ == "__main__": main()
