@@ -1,0 +1,40 @@
+{
+  "candidate_count": 1000,
+  "measurements": [
+    {
+      "concurrent_clients": 1,
+      "requests": 10,
+      "p50_ms": 1.842,
+      "p95_ms": 1.861,
+      "throughput_per_second": 495.02
+    },
+    {
+      "concurrent_clients": 2,
+      "requests": 20,
+      "p50_ms": 1.816,
+      "p95_ms": 8.089,
+      "throughput_per_second": 546.2
+    },
+    {
+      "concurrent_clients": 4,
+      "requests": 40,
+      "p50_ms": 1.82,
+      "p95_ms": 14.357,
+      "throughput_per_second": 548.59
+    },
+    {
+      "concurrent_clients": 8,
+      "requests": 80,
+      "p50_ms": 1.813,
+      "p95_ms": 22.89,
+      "throughput_per_second": 543.42
+    },
+    {
+      "concurrent_clients": 16,
+      "requests": 160,
+      "p50_ms": 1.802,
+      "p95_ms": 33.146,
+      "throughput_per_second": 551.11
+    }
+  ]
+}

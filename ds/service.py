@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A small three-node event-driven distributed housing service."""
-import argparse, json, os, queue, sqlite3, threading, time, uuid
+import argparse, hmac, json, os, queue, sqlite3, threading, time, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 import sys
@@ -10,6 +10,7 @@ from raft import RaftNode
 
 HEARTBEAT_SECONDS = 2.0
 FAILURE_THRESHOLD = 3
+MAX_BODY_BYTES = 64 * 1024
 
 class RecommendationBatcher:
     def __init__(self, node, workers=2, max_batch=8, window_ms=25):
@@ -31,6 +32,11 @@ class RecommendationBatcher:
 class Node:
     def __init__(self, node_id, config, db_path, data_path):
         self.node_id = node_id; self.config = config; self.spec = config["nodes"][node_id]
+        auth = config.get("auth", {})
+        self.auth_enabled = bool(auth.get("enabled", False))
+        self.api_key = str(os.environ.get("HOUSING_API_KEY", auth.get("api_key", "")))
+        if self.auth_enabled and len(self.api_key) < 16:
+            raise ValueError("auth.api_key must contain at least 16 characters")
         self.priority = self.spec.get("priority", 0); self.lock = threading.RLock(); self.peers = {}
         self.db = sqlite3.connect(db_path, check_same_thread=False); self.db.row_factory = sqlite3.Row
         with self.db:
@@ -107,7 +113,7 @@ class Node:
         if result.get("leader") and result["leader"] in self.peers:
             import urllib.request
             try:
-                req = urllib.request.Request(self.peers[result["leader"]] + "/internal/raft/propose", data=json.dumps(command).encode(), headers={"Content-Type": "application/json"}); response = json.load(urllib.request.urlopen(req, timeout=2)); return None, response
+                req = urllib.request.Request(self.peers[result["leader"]] + "/internal/raft/propose", data=json.dumps(command).encode(), headers={"Content-Type": "application/json", "X-API-Key": self.api_key}); response = json.load(urllib.request.urlopen(req, timeout=2)); return None, response
             except Exception: pass
         return None, result
 
@@ -116,7 +122,7 @@ class Node:
         import urllib.request
         for base in self.peers.values():
             try:
-                req = urllib.request.Request(base + "/internal/events", data=json.dumps(event).encode(), headers={"Content-Type": "application/json"}); urllib.request.urlopen(req, timeout=.7).read()
+                req = urllib.request.Request(base + "/internal/events", data=json.dumps(event).encode(), headers={"Content-Type": "application/json", "X-API-Key": self.api_key}); urllib.request.urlopen(req, timeout=.7).read()
             except Exception: pass
 
     def leader(self):
@@ -139,7 +145,8 @@ class Node:
     def sync_peer(self, peer_id):
         import urllib.request
         try:
-            remote = json.load(urllib.request.urlopen(self.peers[peer_id] + "/internal/events", timeout=.8))
+            request = urllib.request.Request(self.peers[peer_id] + "/internal/events", headers={"X-API-Key": self.api_key})
+            remote = json.load(urllib.request.urlopen(request, timeout=.8))
             for event in remote: self.receive(event)
             return True
         except Exception: return False
@@ -159,11 +166,35 @@ class Node:
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_): pass
     def _json(self, status, body):
-        self.send_response(status); self.send_header("Content-Type", "application/json"); self.send_header("Access-Control-Allow-Origin", "*"); self.send_header("Access-Control-Allow-Headers", "Content-Type"); self.end_headers(); self.wfile.write(json.dumps(body).encode())
-    def _body(self): return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
+        self.send_response(status); self.send_header("Content-Type", "application/json"); self.send_header("Access-Control-Allow-Origin", "*"); self.send_header("Access-Control-Allow-Headers", "Content-Type, X-API-Key"); self.end_headers(); self.wfile.write(json.dumps(body).encode())
+    def _body(self):
+        try:
+            length = int(self.headers.get("Content-Length", 0) or 0)
+        except ValueError:
+            self._json(400, {"error": "invalid Content-Length"}); return None
+        if length > MAX_BODY_BYTES:
+            self._json(413, {"error": "request body too large", "max_bytes": MAX_BODY_BYTES}); return None
+        try:
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            self._json(400, {"error": "body must be valid JSON"}); return None
+        if not isinstance(body, dict):
+            self._json(400, {"error": "JSON body must be an object"}); return None
+        if any(isinstance(value, str) and len(value) > 1000 for value in body.values()):
+            self._json(400, {"error": "string field exceeds 1000 characters"}); return None
+        return body
+    def _authorized(self, path):
+        node = self.server.node
+        if not node.auth_enabled:
+            return True
+        supplied = self.headers.get("X-API-Key", "")
+        if hmac.compare_digest(supplied, node.api_key):
+            return True
+        self._json(401, {"error": "missing or invalid X-API-Key"}); return False
     def do_OPTIONS(self): self._json(204, {})
     def do_GET(self):
         p = urlparse(self.path); path = p.path; n = self.server.node
+        if path not in {"/health", "/leader", "/raft/status"} and not self._authorized(path): return
         if path == "/health": return self._json(200, {"node": n.node_id, "status": "ok"} if parse_qs(p.query).get("shallow") == ["1"] else n.health())
         if path == "/leader": return self._json(200, {"leader": n.current_leader or n.leader(), "term": n.leader_term, "membership": n.membership})
         if path == "/events": return self._json(200, [dict(x) for x in n.db.execute("SELECT id,kind,payload,origin,lamport,version,ts FROM events ORDER BY lamport,origin,id")])
@@ -188,7 +219,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, [{**dict(row), "payload": json.loads(row["payload"])} for row in rows])
         return self._json(404, {"error": "not found"})
     def do_POST(self):
-        p = urlparse(self.path); n = self.server.node; body = self._body()
+        p = urlparse(self.path); n = self.server.node
+        if not self._authorized(p.path): return
+        body = self._body()
+        if body is None: return
         if p.path == "/internal/raft/request-vote": return self._json(200, n.raft.request_vote(body))
         if p.path == "/internal/raft/append-entries": return self._json(200, n.raft.append_entries(body))
         if p.path == "/internal/raft/propose": return self._json(200, n.raft.propose(body))
@@ -196,12 +230,17 @@ class Handler(BaseHTTPRequestHandler):
         if p.path == "/profiles":
             uid = str(body.get("user_id", ""))
             if not uid: return self._json(400, {"error": "user_id required"})
+            if len(uid) > 120: return self._json(400, {"error": "user_id too long"})
             existing = n.profiles.get(uid, {}); expected = body.pop("expected_version", existing.get("profile_version", 0)); version = int(existing.get("profile_version", 0)) + 1
             if int(expected) != int(existing.get("profile_version", 0)): return self._json(409, {"error": "version conflict", "current_version": existing.get("profile_version", 0)})
             _, result = n.commit_event("profile.updated", body, version)
             if result and not result.get("ok", True): return self._json(503, result)
             return self._json(201, body)
         if p.path == "/listings":
+            if not str(body.get("title", "")).strip() or not str(body.get("location", "")).strip(): return self._json(400, {"error": "title and location required"})
+            try: rent = float(body.get("monthly_rent"))
+            except (TypeError, ValueError): return self._json(400, {"error": "monthly_rent must be numeric"})
+            if rent <= 0 or rent > 100000000: return self._json(400, {"error": "monthly_rent out of range"})
             body.setdefault("listing_id", uuid.uuid4().hex); body.setdefault("status", "available"); _, result = n.commit_event("listing.created", body, 1)
             if result and not result.get("ok", True): return self._json(503, result)
             return self._json(201, body)
@@ -220,19 +259,26 @@ class Handler(BaseHTTPRequestHandler):
         if p.path == "/recommendations":
             uid = str(body.get("user_id")); profile = n.profiles.get(uid)
             if not profile: return self._json(404, {"error": "unknown profile"})
-            result = {"user_id": uid, "event_kind": "recommendation.generated", "matches": n.batcher.submit(profile, list(n.profiles.values()), int(body.get("limit", 10)))}; _, commit = n.commit_event("notification.sent", result)
+            try: limit = max(1, min(50, int(body.get("limit", 10))))
+            except (TypeError, ValueError): return self._json(400, {"error": "limit must be an integer"})
+            result = {"user_id": uid, "event_kind": "recommendation.generated", "matches": n.batcher.submit(profile, list(n.profiles.values()), limit)}; _, commit = n.commit_event("notification.sent", result)
             if commit and not commit.get("ok", True): return self._json(503, commit)
             return self._json(200, result)
         if p.path == "/scoring-config":
             expected = int(body.get("expected_version", n.scoring_config["version"])); current = n.scoring_config["version"]
             if expected != current: return self._json(409, {"error": "config version conflict", "current_version": current})
-            _, result = n.commit_event("scoring.config.updated", {"weights": body.get("weights", {})}, version=current + 1)
+            weights = body.get("weights", {})
+            if not isinstance(weights, dict) or not weights or any(not isinstance(v, (int, float)) or v < 0 or v > 1 for v in weights.values()): return self._json(400, {"error": "weights must be numeric values between 0 and 1"})
+            _, result = n.commit_event("scoring.config.updated", {"weights": weights}, version=current + 1)
             if result and not result.get("ok", True): return self._json(503, result)
             return self._json(200, n.scoring_config)
         return self._json(404, {"error": "not found"})
 
     def do_PUT(self):
-        p = urlparse(self.path); n = self.server.node; body = self._body()
+        p = urlparse(self.path); n = self.server.node
+        if not self._authorized(p.path): return
+        body = self._body()
+        if body is None: return
         if p.path.startswith("/listings/"):
             lid = p.path.rsplit("/", 1)[-1]; current = n.listings.get(lid)
             if not current: return self._json(404, {"error": "unknown listing"})
@@ -245,6 +291,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         p = urlparse(self.path); n = self.server.node
+        if not self._authorized(p.path): return
         if p.path.startswith("/reservations/"):
             lid = p.path.rsplit("/", 1)[-1]
             if lid not in n.reservations: return self._json(404, {"error": "unknown reservation"})
@@ -256,6 +303,6 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--node", required=True); ap.add_argument("--config", default="config.json"); ap.add_argument("--db", default=None); args = ap.parse_args()
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); config_path = args.config if os.path.isabs(args.config) else os.path.join(root, args.config); config = json.load(open(config_path)); spec = config["nodes"][args.node]
-    node = Node(args.node, config, args.db or os.path.join(root, "ml", "data", args.node + ".db"), os.path.join(root, "ml", "data", "processed", "roommate_clean.csv")); node.peers = {k: "http://%s:%s" % (v.get("advertise_host", v["host"]), v["port"]) for k, v in config["nodes"].items() if k != args.node}; node.attach_raft(); threading.Thread(target=node.heartbeat_loop, daemon=True).start()
+    node = Node(args.node, config, args.db or os.path.join(root, "ml", "data", args.node + ".db"), os.path.join(root, "ml", "data", "processed", "roommate_clean.csv")); os.environ.setdefault("HOUSING_API_KEY", node.api_key); node.peers = {k: "http://%s:%s" % (v.get("advertise_host", v["host"]), v["port"]) for k, v in config["nodes"].items() if k != args.node}; node.attach_raft(); threading.Thread(target=node.heartbeat_loop, daemon=True).start()
     server = ThreadingHTTPServer((spec["host"], spec["port"]), Handler); server.node = node; print(json.dumps({"node": args.node, "port": spec["port"], "leader": node.leader()}), flush=True); server.serve_forever()
 if __name__ == "__main__": main()

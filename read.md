@@ -52,6 +52,15 @@ single machine.
     `results/process_fault_results.json`. `ds/metrics.py` writes detailed
     latency/scalability metrics and SVG graphs.
 
+13. The HTTP service enforces configurable API-key authentication on data and
+    mutating endpoints, rejects oversized or malformed JSON bodies, validates
+    key numeric inputs, and supports `HOUSING_API_KEY` as an environment-based
+    deployment override.
+
+14. `ds/failure_scenarios.py` exercises leader crash/re-election, follower
+    restart/state recovery, and loss of majority. `ds/concurrent_benchmark.py`
+    measures p50/p95 latency and throughput as concurrent clients increase.
+
 ## Dataset and preprocessing result
 
 The preferred source is `ml/data/raw/roommate_dataset.csv`, a roommate
