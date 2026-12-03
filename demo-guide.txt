@@ -19,11 +19,17 @@ If the original CSV is not supplied, the command creates a deterministic
 2. Build and start the Docker deployment
 
     docker compose -f deployment/compose.yaml build
-    docker compose -f deployment/compose.yaml up -d
+    docker compose -f deployment/compose.yaml up -d --force-recreate
     docker compose -f deployment/compose.yaml ps
 
 This starts nodes A, B, and C plus the frontend. The node ports are 8201,
 8202, and 8203; the frontend is on port 8080.
+
+The `PORTS` column should show `8201:8201`, `8202:8202`, `8203:8203`, and
+`8080:8080`. Continue only when node-a, node-b, and node-c show `Up`. If a
+node shows `Restarting`, inspect the startup error with:
+
+    docker compose -f deployment/compose.yaml logs --tail=40 node-a node-b node-c
 
 3. Open the deployed browser frontend
 

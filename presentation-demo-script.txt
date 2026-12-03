@@ -27,8 +27,9 @@ consume the 15-minute presentation:
 
     docker compose -f deployment/compose.yaml build
 
-At the start of the live demo, use `docker compose ... up -d` and `ps` to show
-that the already-built deployment is running.
+At the start of the live demo, use `docker compose ... up -d --force-recreate`
+and `ps` to show that the already-built deployment is running with the current
+Compose configuration.
 
 Suggested slide-to-demo transition
 -----------------------------------
@@ -88,7 +89,7 @@ Point out:
 Command:
 
     docker compose -f deployment/compose.yaml build
-    docker compose -f deployment/compose.yaml up -d
+    docker compose -f deployment/compose.yaml up -d --force-recreate
     docker compose -f deployment/compose.yaml ps
 
 Say:
@@ -102,6 +103,14 @@ Point out:
 - node-a, node-b, and node-c are running.
 - frontend is running on port 8080.
 - API nodes use ports 8201, 8202, and 8203.
+
+The `PORTS` column should show `8201:8201` for node-a, `8202:8202` for
+node-b, `8203:8203` for node-c, and `8080:8080` for the frontend. If any node
+shows `Restarting` instead of `Up`, run:
+
+    docker compose -f deployment/compose.yaml logs --tail=40 node-a node-b node-c
+
+Do not continue to the curl steps until the three API nodes show `Up`.
 
 
 2. Verify health, membership, and Raft

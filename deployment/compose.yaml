@@ -3,7 +3,7 @@ services:
     build:
       context: ..
       dockerfile: deployment/Dockerfile
-    command: ["python3", "ds/service.py", "--node", "A", "--config", "config.compose.json", "--db", "/app/runtime/A.db"]
+    command: ["python3", "ds/service.py", "--node", "A", "--config", "deployment/config.compose.json", "--db", "/app/runtime/A.db"]
     environment: ["HOUSING_API_KEY=${HOUSING_API_KEY:-cs249-demo-key-change-me}"]
     volumes: ["node-a-data:/app/runtime"]
     ports: ["8201:8201"]
@@ -13,7 +13,7 @@ services:
     build:
       context: ..
       dockerfile: deployment/Dockerfile
-    command: ["python3", "ds/service.py", "--node", "B", "--config", "config.compose.json", "--db", "/app/runtime/B.db"]
+    command: ["python3", "ds/service.py", "--node", "B", "--config", "deployment/config.compose.json", "--db", "/app/runtime/B.db"]
     environment: ["HOUSING_API_KEY=${HOUSING_API_KEY:-cs249-demo-key-change-me}"]
     volumes: ["node-b-data:/app/runtime"]
     ports: ["8202:8202"]
@@ -23,7 +23,7 @@ services:
     build:
       context: ..
       dockerfile: deployment/Dockerfile
-    command: ["python3", "ds/service.py", "--node", "C", "--config", "config.compose.json", "--db", "/app/runtime/C.db"]
+    command: ["python3", "ds/service.py", "--node", "C", "--config", "deployment/config.compose.json", "--db", "/app/runtime/C.db"]
     environment: ["HOUSING_API_KEY=${HOUSING_API_KEY:-cs249-demo-key-change-me}"]
     volumes: ["node-c-data:/app/runtime"]
     ports: ["8203:8203"]
