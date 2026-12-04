@@ -9,6 +9,32 @@ This is a research/demo prototype, not a production housing marketplace. The
 compatibility score is a transparent preference-similarity score, not a claim
 that the system predicts real-world roommate outcomes.
 
+## Team and division of work
+
+The project was completed by:
+
+- **Pratheksha** — machine-learning/data pipeline; dataset generation and
+  preprocessing; explainable roommate and housing-listing recommendation
+  scoring; plus five distributed-systems areas: (1) Raft agreement, (2)
+  leader election, (3) replicated-log majority commit, (4) fault tolerance and
+  failover recovery, and (5) distributed deployment and performance
+  evaluation.
+- **Parvati** — browser UI; API interaction flows; and the
+  following five distributed-systems areas: (1) Lamport timestamps and event
+  ordering, (2) gossip and anti-entropy, (3) membership heartbeats and failure
+  detection, (4) consistency and idempotent event replay, and (5) concurrency
+  control/resource allocation with distributed notification delivery.
+
+Both students jointly implemented the service integration, testing, benchmark
+execution, scalability/performance analysis, documentation, and presentation.
+The distributed-systems responsibilities were intentionally divided across
+agreement/failover, ordering/dissemination, consistency, concurrency, and
+observability so that both members contributed substantially to the core
+distributed-systems work.
+
+Student IDs and email addresses are provided on the report cover page. The
+work was integrated and tested jointly.
+
 ## What the project implements
 
 ### 1. Reproducible data pipeline
@@ -103,6 +129,95 @@ run.sh                  Three-node local launcher
 - Python 3.9 or newer.
 - No third-party Python packages for the local prototype.
 - Docker Desktop or Docker Engine only for container deployment.
+
+## Setup and step-by-step execution
+
+The project does not require a separate compilation step or third-party Python
+packages for local execution. Python source can be syntax-checked with
+`compileall`; Docker Desktop is required only for the container deployment.
+
+### 1. Clone and enter the project
+
+~~~bash
+git clone <repository-url>
+cd housing_platform
+~~~
+
+### 2. Verify the required tools
+
+~~~bash
+python3 --version
+docker --version             # required for Docker deployment only
+docker compose version       # required for Docker deployment only
+~~~
+
+Python 3.9 or newer is required. If Docker is unavailable, use the local
+three-process launcher in step 6.
+
+### 3. Validate the source files
+
+~~~bash
+python3 -m compileall -q ml ds ui
+~~~
+
+### 4. Generate and preprocess the dataset
+
+~~~bash
+python3 ml/preprocess.py
+python3 demo.py
+~~~
+
+The first command creates or validates the dataset and writes the processed
+files under `ml/data/processed/`. The second command prints the top five
+recommendations for the demo profile.
+
+### 5. Run the automated tests
+
+~~~bash
+python3 -m unittest discover -s ds/tests -p 'test_*.py' -v
+~~~
+
+### 6. Start the local distributed system without Docker (optional)
+
+~~~bash
+./run.sh
+~~~
+
+The three API nodes listen on ports 8201, 8202, and 8203. In a second
+terminal, start the browser console:
+
+~~~bash
+python3 -m http.server 8080 --directory ui
+~~~
+
+Open http://127.0.0.1:8080 and select node A, B, or C from the API-node menu.
+Stop the local processes with `Ctrl+C` in the terminal running `./run.sh`.
+
+### 7. Run the Docker deployment (recommended demo setup)
+
+~~~bash
+docker compose -f deployment/compose.yaml build
+docker compose -f deployment/compose.yaml up -d
+docker compose -f deployment/compose.yaml ps
+~~~
+
+Open http://127.0.0.1:8080. Verify the three API nodes with:
+
+~~~bash
+curl http://127.0.0.1:8201/health
+curl http://127.0.0.1:8202/health
+curl http://127.0.0.1:8203/health
+~~~
+
+Use `demo-guide.txt` for the ordered success and failure demonstrations.
+When finished, stop the deployment with:
+
+~~~bash
+docker compose -f deployment/compose.yaml down
+~~~
+
+Named volumes preserve SQLite state. Use `down -v` only when intentionally
+deleting the node databases.
 
 ## Quick start
 

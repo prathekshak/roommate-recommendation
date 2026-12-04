@@ -4,37 +4,37 @@
     {
       "concurrent_clients": 1,
       "requests": 10,
-      "p50_ms": 1.835,
-      "p95_ms": 1.891,
-      "throughput_per_second": 505.73
+      "p50_ms": 1.782,
+      "p95_ms": 1.94,
+      "throughput_per_second": 519.79
     },
     {
       "concurrent_clients": 2,
       "requests": 20,
-      "p50_ms": 1.794,
-      "p95_ms": 8.051,
-      "throughput_per_second": 552.37
+      "p50_ms": 1.789,
+      "p95_ms": 7.423,
+      "throughput_per_second": 536.98
     },
     {
       "concurrent_clients": 4,
       "requests": 40,
-      "p50_ms": 1.805,
-      "p95_ms": 14.378,
-      "throughput_per_second": 549.69
+      "p50_ms": 1.793,
+      "p95_ms": 14.318,
+      "throughput_per_second": 558.07
     },
     {
       "concurrent_clients": 8,
       "requests": 80,
-      "p50_ms": 1.824,
-      "p95_ms": 20.632,
-      "throughput_per_second": 544.58
+      "p50_ms": 1.799,
+      "p95_ms": 20.788,
+      "throughput_per_second": 547.05
     },
     {
       "concurrent_clients": 16,
       "requests": 160,
-      "p50_ms": 1.816,
-      "p95_ms": 33.086,
-      "throughput_per_second": 546.81
+      "p50_ms": 1.825,
+      "p95_ms": 39.137,
+      "throughput_per_second": 543.14
     }
   ]
 }
