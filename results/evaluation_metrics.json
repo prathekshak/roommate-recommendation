@@ -2,33 +2,33 @@
   "recommendation_latency": [
     {
       "candidate_count": 100,
-      "p50_ms": 0.428,
-      "p95_ms": 0.589,
-      "throughput_per_second": 2255.22
+      "p50_ms": 0.187,
+      "p95_ms": 0.214,
+      "throughput_per_second": 5210.15
     },
     {
       "candidate_count": 500,
-      "p50_ms": 2.178,
-      "p95_ms": 2.358,
-      "throughput_per_second": 454.26
+      "p50_ms": 0.87,
+      "p95_ms": 0.982,
+      "throughput_per_second": 1128.14
     },
     {
       "candidate_count": 1000,
-      "p50_ms": 4.545,
-      "p95_ms": 8.043,
-      "throughput_per_second": 203.18
+      "p50_ms": 1.753,
+      "p95_ms": 1.845,
+      "throughput_per_second": 566.57
     },
     {
       "candidate_count": 5000,
-      "p50_ms": 23.417,
-      "p95_ms": 24.095,
-      "throughput_per_second": 42.52
+      "p50_ms": 9.462,
+      "p95_ms": 10.373,
+      "throughput_per_second": 103.5
     },
     {
       "candidate_count": 10000,
-      "p50_ms": 48.975,
-      "p95_ms": 53.415,
-      "throughput_per_second": 20.11
+      "p50_ms": 18.511,
+      "p95_ms": 20.847,
+      "throughput_per_second": 52.64
     }
   ],
   "fault_recovery": {

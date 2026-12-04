@@ -2,8 +2,8 @@
   "scenarios": {
     "leader_crash": {
       "initial_leader": "A",
-      "replacement_leader": "B",
-      "recovered_seconds": 1.867,
+      "replacement_leader": "C",
+      "recovered_seconds": 2.271,
       "passed": true
     },
     "follower_recovery": {
@@ -12,7 +12,7 @@
       "passed": true
     },
     "replica_catchup": {
-      "unreachable_node": "C",
+      "unreachable_node": "B",
       "committed_while_unreachable": true,
       "caught_up_after_restart": true,
       "passed": true
